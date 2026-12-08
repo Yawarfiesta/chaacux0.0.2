@@ -32,7 +32,7 @@ COPR. The prototype needs **Hyprland 0.55 or newer** (Lua config). Check the
 version a COPR offers before enabling it, then run as admin:
 
 ```sh
-dnf copr enable solopasha/hyprland     # or another maintained Hyprland COPR
+dnf copr enable nett00n/hyprland       # builds Fedora 43-46; solopasha stopped at 0.51
 dnf install hyprland xdg-desktop-portal-hyprland
 dnf install python3-gobject gtk3 gtk-layer-shell swaylock fuzzel
 Hyprland --version                      # must be 0.55 or later
@@ -99,4 +99,4 @@ xbps-install -S hyprland xdg-desktop-portal-hyprland \
 
 The prototype installs nothing. Close the window. To remove Hyprland on
 Fedora: `dnf remove hyprland xdg-desktop-portal-hyprland` and
-`dnf copr disable solopasha/hyprland`.
+`dnf copr disable nett00n/hyprland`.
