@@ -1,7 +1,7 @@
 -- ChaacUX on Hyprland: nested prototype.
 -- Start with ./run-nested.sh; nothing here touches ~/.config/hypr.
--- Written against the Hyprland Lua config (0.55+) as documented on the
--- wiki's main branch in December 2026.
+-- Written against the Hyprland Lua config; checked against the 0.57.2
+-- source. Window headers need a newer Hyprland (see headers.lua).
 
 local palette    = require("palette")
 local workspaces = require("workspaces")
@@ -40,15 +40,29 @@ hl.config({
     },
 })
 
-workspaces.setup()
-binds.setup({
+-- Each module is set up in protected mode, so one failing module shows a
+-- notice instead of stopping the rest of the config (and the shell).
+local notices = {}
+local function guarded(name, fn, ...)
+    local ok, res = pcall(fn, ...)
+    if not ok then
+        notices[#notices + 1] = { text = "ChaacUX: " .. name .. " failed: " .. tostring(res), icon = "error" }
+        print("[chaacux] " .. name .. " failed: " .. tostring(res))
+    elseif type(res) == "string" then
+        notices[#notices + 1] = { text = "ChaacUX: " .. res, icon = "info" }
+        print("[chaacux] " .. res)
+    end
+end
+
+guarded("workspaces", workspaces.setup)
+guarded("binds", binds.setup, {
     terminal = os.getenv("CHAACUX_TERMINAL") or "ghostty",
     launcher = os.getenv("CHAACUX_LAUNCHER") or "fuzzel",
     -- run-nested.sh exports CHAACUX_HYPR_ROOT; the widget lives in council/
     council  = "python3 -B " .. (os.getenv("CHAACUX_HYPR_ROOT") or ".") .. "/council/widget.py",
     lock     = os.getenv("CHAACUX_LOCK") or "swaylock --daemonize",
 })
-headers.setup()
+guarded("headers", headers.setup)
 
 local root = os.getenv("CHAACUX_HYPR_ROOT") or "."
 
@@ -56,4 +70,7 @@ hl.on("hyprland.start", function()
     hl.dispatch(hl.dsp.focus({ workspace = 1 }))
     -- Wallpaper, top bar, medallion and ribbon footer (one GTK process).
     hl.exec_cmd("python3 -B " .. root .. "/shell/shell.py")
+    for _, n in ipairs(notices) do
+        pcall(hl.notification.create, { text = n.text, duration = 8000, icon = n.icon })
+    end
 end)

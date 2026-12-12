@@ -1,33 +1,52 @@
 -- Window headers from the mockup: title on the left, position on the right.
--- Uses Lua custom decorations (hl.decoration.register + hyprtoolkit).
--- Check that your installed Hyprland documents custom decorations before
--- relying on this; set CHAACUX_NO_HEADERS=1 to skip it.
+-- Uses Lua custom decorations (hl.decoration.register + the hyprtoolkit
+-- Lua module). Those landed in Hyprland git on 8 Dec 2026, after 0.57.2, so
+-- released builds up to 0.57.x have neither: setup() then skips headers and
+-- returns a reason instead of failing the whole config.
+-- Set CHAACUX_NO_HEADERS=1 to skip headers on purpose.
 local palette = require("palette")
 local workspaces = require("workspaces")
 
 local M = {}
 local HEIGHT = 30
+local ht -- the hyprtoolkit module, loaded in setup()
 
 local function fill()
-    local ht = require("hyprtoolkit")
     return ht.dynamic_size(ht.HT_SIZE_PERCENT, ht.HT_SIZE_PERCENT, 1, 1)
 end
 
 -- Right-hand label, as in the mockup: "LEFT · COL 1" or "CENTER · FOCUS".
--- The column comes from the x position of tiled windows on the workspace.
--- The Lua window object's position field is read defensively because its
--- name is not confirmed yet (check /usr/share/hypr/stubs/); if none is
--- found the label falls back to the plane name.
+-- On the scrolling layout, Hyprland 0.57 exposes window.layout.column.index
+-- (0-based). Otherwise the column comes from the x position (window.at.x)
+-- of tiled windows on the workspace. If neither works the label falls back
+-- to the plane name.
 local function xpos(w)
-    local p = w.position or w.pos or w.at
-    if type(p) == "table" then return p.x or p[1] end
+    local p = w.at
+    if type(p) == "table" then return p.x end
+end
+
+local function column_index(w)
+    local ok, layout = pcall(function() return w.layout end)
+    local col = ok and type(layout) == "table" and layout.column
+    if type(col) == "table" and type(col.index) == "number" then return col.index end
 end
 
 local function column_of(window)
     local ws = window.workspace
     if not ws or not hl.get_workspace_windows then return nil end
-    local ok, wins = pcall(hl.get_workspace_windows, ws.id)
+    local ok, wins = pcall(hl.get_workspace_windows, ws)
     if not ok or type(wins) ~= "table" then return nil end
+
+    local mine_idx = column_index(window)
+    if mine_idx then
+        local last = mine_idx
+        for _, w in ipairs(wins) do
+            local i = column_index(w)
+            if i and i > last then last = i end
+        end
+        return mine_idx + 1, last + 1
+    end
+
     local xs, seen = {}, {}
     for _, w in ipairs(wins) do
         local x = xpos(w)
@@ -54,9 +73,17 @@ local function label_for(window, focused)
     return where .. " \u{00B7} " .. (focused and "FOCUS" or "REST")
 end
 
+-- Returns nil when headers are on, or a short reason why they are off.
 function M.setup()
-    if os.getenv("CHAACUX_NO_HEADERS") == "1" then return end
-    local ht = require("hyprtoolkit")
+    if os.getenv("CHAACUX_NO_HEADERS") == "1" then return "headers off (CHAACUX_NO_HEADERS=1)" end
+    if not (hl.decoration and hl.decoration.register) then
+        return "window headers need Lua custom decorations (Hyprland newer than 0.57.2)"
+    end
+    local ok, mod = pcall(require, "hyprtoolkit")
+    if not ok then
+        return "window headers need the hyprtoolkit Lua module, which this Hyprland does not provide"
+    end
+    ht = mod
 
     hl.decoration.register("chaacux_header", {
         edge = "top",

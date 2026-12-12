@@ -23,4 +23,8 @@ echo "ChaacUX platform layer: $CHAACUX_PLATFORM"
 # away from the live session.
 cd "$here"
 export CHAACUX_HYPR_ROOT="$here"
+# The parent session's desktop name (e.g. "niri" or "GNOME") would leak in
+# and make portals and Hyprland itself pick the wrong backends.
+export XDG_CURRENT_DESKTOP=Hyprland
+export XDG_SESSION_DESKTOP=Hyprland
 exec dbus-run-session -- start-hyprland -- --config "$here/hyprland.lua"
