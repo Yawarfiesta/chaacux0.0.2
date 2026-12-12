@@ -14,7 +14,7 @@ It runs as a nested window inside GNOME or niri and changes nothing in
 | --- | --- | --- |
 | Three planes on a scrolling ribbon: 01 Software, 02 LLMs, 03 Research | `hyprland.lua`, `workspaces.lua` | Written |
 | Keys: Alt+H/L pan, J/K plane, 1-3 jump, R width, F fit, D Fuzzel, T Ghostty, A council, Shift+X lock, Shift+Q quit | `binds.lua` | Written |
-| Window headers: title, then "LEFT · COL 1" or "CENTER · FOCUS" | `headers.lua` | Written; position field to confirm |
+| Window headers: title, then "LEFT · COL 1" or "CENTER · FOCUS" | `headers.lua` | Written; needs Hyprland newer than 0.57.2, skipped on 0.57 |
 | Voxel wallpaper per plane (no parallax) | `shell/shell.py`, `wallpapers/` | Written |
 | Top bar: ChaacUX, plane tabs, status pills (distro and kernel, seat, pw, battery, clock) | `shell/shell.py`, `shell/state.py` | Written |
 | Chaac medallion with user@host and "PLANE 01 · RAIN (FLOW)" | `shell/shell.py` | Written |
@@ -54,10 +54,17 @@ The platform layer is picked from `/etc/os-release`. Force it with
 Use it for normal work inside the nested window, note what feels wrong, and
 iterate. Things to confirm on the first real run:
 
-- Window headers. Set `CHAACUX_NO_HEADERS=1` if your Hyprland lacks Lua custom
-  decorations. If headers show the plane instead of COL, check the window
-  position field name in `/usr/share/hypr/stubs/` and adjust `xpos()` in
-  `headers.lua`.
+- Window headers. They use Lua custom decorations (`hl.decoration.register`
+  and `require("hyprtoolkit")`), which reached Hyprland git on 8 Dec 2026,
+  after 0.57.2. On 0.57.x the config skips them and shows a short notice
+  at start; everything else still loads. They switch on by themselves once
+  Hyprland ships them. Set `CHAACUX_NO_HEADERS=1` to turn them off anyway.
+  The COL label reads `window.layout.column.index` (scrolling layout) and
+  falls back to `window.at.x`.
+- Each module (`workspaces`, `binds`, `headers`) loads in protected mode, so
+  a failing one shows a notice instead of stopping the whole config.
+- `run-nested.sh` sets `XDG_CURRENT_DESKTOP=Hyprland` so the parent
+  session's value (niri, GNOME) doesn't leak in.
 - Plane tabs dispatch with `hyprctl dispatch 'hl.dsp.focus({ workspace = N })'`.
 - The ribbon footer follows Hyprland's event socket (`.socket2.sock`). If that
   socket is missing, the shell polls once a second instead.
@@ -78,8 +85,11 @@ xbps-install -S hyprland xdg-desktop-portal-hyprland \
 
 ## Checks done here
 
-- All Lua files parse, and `hyprland.lua` runs against a stub `hl` API: 3
-  workspace rules, 4 window rules, 20 binds, 1 decoration.
+- Every `hl.*` call, config key, rule field, dispatcher and layout message in
+  the Lua files checked against the Hyprland v0.57.2 source.
+- `hyprland.lua` runs against a stub `hl` API shaped like 0.57.2 (3
+  workspace rules, 3 window rules, 20 binds, headers skipped with a notice)
+  and like Hyprland git (plus 1 decoration and its window rule).
 - Header labels tested with stub windows: LEFT · COL 1, CENTER · FOCUS,
   CENTER · COL 2, RIGHT · COL 3, and the plane fallback for floating windows.
 - `shell/`: 6 tests (columns, ribbon thirds, planes, status pills).
